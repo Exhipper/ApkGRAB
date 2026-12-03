@@ -1,0 +1,17 @@
+{
+  "projectId": "73410784",
+  "functions": {
+    "apk-link": {
+      "hasChanged": false,
+      "hash": "1f48c8afb7fdb573c4ec3eede29288538211643b8d0a944a78bb990b1d0dfd2e"
+    },
+    "app-lookup": {
+      "hasChanged": false,
+      "hash": "c90ce5576312cf935659b77e0deb2ad4da48cac4655a7e763c32bf8c17f51855"
+    },
+    "apk-file": {
+      "hasChanged": false,
+      "hash": "e35713ba9587f165c6dd020a4c7f2513f38d794adfda95d63c2cc0d7cee822da"
+    }
+  }
+}

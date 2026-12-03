@@ -1,0 +1,8 @@
+[functions.app-lookup]
+verify_jwt = true
+
+[functions.apk-link]
+verify_jwt = true
+
+[functions.apk-file]
+verify_jwt = false

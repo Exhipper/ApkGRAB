@@ -24,9 +24,9 @@
 
 - Vite + React + Tailwind stack; base template conventions apply (see `.bolt/prompt` for JSX/Tailwind/lucide/`@/` alias rules).
 - Server-side Google Play lookup runs on Bolt's online service; Hostinger serves only static files. Recently-fetched apps stored via Bolt's storage feature.
-- User has a GitHub repo and wants their own Supabase account. Agreed path: **Claim** Bolt's database into their Supabase account (keeps connection details, data, services intact) rather than **Connect**-ing a different project (which would replace the database and lose data).
-- **Architecture explained to user (current mental model):** the live site on Hostinger is static and independent of Bolt; backend jobs (Play lookups, APK proxying, recently-fetched list) run as a hosted service — goal is to own these via Supabase Claim. Builds happen via GitHub Actions, not Bolt; Bolt is editor-only.
-- **Bandwidth constraint clarified:** all APK downloads proxy through the hosted backend, counting against its monthly data allowance (free tier ~5 GB, only a few dozen large APKs). Regular traffic likely requires a paid plan. User informed.
+- User wants their own Supabase ownership; agreed path is **Claim** (moves the whole backend service — lookups, APK proxying, recently-fetched list — into their Supabase project, keeping data and Hostinger site intact) rather than **Connect** (would replace the database and lose data). Requirements/explained to user: Bolt Pro/Teams for Claim button, Supabase org ownership, one-way migration, bandwidth counts against their Supabase plan, free plan pauses after ~1 week of low activity (Resume project in dashboard fixes it).
+- **Architecture:** live site on Hostinger is static and independent of Bolt; backend jobs run as a hosted service. Builds happen via GitHub Actions, not Bolt; Bolt is editor-only.
+- **Bandwidth constraint:** all APK downloads proxy through the backend, counting against its monthly data allowance (free tier ~5 GB). Regular traffic likely requires a paid plan. User informed.
 - **Hostinger GitHub deploys (user approved):** GitHub Action builds on each change and commits output to a `hostinger` branch, including public (browser-facing) connection settings only. Flow: push from Bolt → confirm "Build for Hostinger" action passes → hPanel → GIT, repo + `hostinger` branch → target `public_html`, optional Auto Deployment. `public_html` must be cleared first. If action fails on permissions: enable Read and write permissions in repo Actions settings.
 - Older manual fallback path remains: upload fresh `dist/` after changes.
 - User's phone network blocks APKPure's file infrastructure — fix: downloads proxied through the server (fetches from APKPure, streams to user); device never touches APKPure domains. Verified end-to-end with CapCut (118 MB in ~12s).
@@ -35,7 +35,7 @@
 ## Open questions & assumptions
 
 - Whether user has completed the Hostinger GIT setup (branch deploy) — instructions given, execution unconfirmed.
-- Whether user completed the Supabase Claim flow is unconfirmed; until then, backend still depends on Bolt's service.
+- Whether user completed the Supabase Claim flow is unconfirmed; they were given the full step-by-step (connect account → database icon → Advanced → Claim). Until done, backend still depends on Bolt's service.
 - User asked to retest CapCut on phone after the proxy fix — result not yet confirmed.
 - Assumes mirror sites cover most apps; very new or regional apps may be missing.
 - Whether the server proxy works reliably on all user networks and at bandwidth plan limits is unknown.

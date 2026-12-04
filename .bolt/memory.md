@@ -25,17 +25,17 @@
 - Server-side Google Play lookup runs on Bolt's online service (no backend needed on Hostinger); Hostinger serves only static files.
 - Vite + React + Tailwind stack; base template conventions apply (see `.bolt/prompt` for JSX/Tailwind/lucide/`@/` alias rules).
 - Recently-fetched apps stored via Bolt's storage feature.
-- User has a GitHub repo for the project and wants to use their own Supabase account. Agreed path: **Claim** Bolt's database into their Supabase account (keeps connection details, data, and services intact) rather than **Connect**-ing a different Supabase project (which would replace the database and lose data).
-- **Hostinger GitHub deploys:** Hostinger's GitHub integration copies repo files as-is and cannot build on this plan, so raw source alone won't work. Proposed setup (not yet implemented): GitHub Action builds the site on each change and commits output to a separate `hostinger` branch, including public (browser-facing) connection settings; user points Hostinger's GIT tool (hPanel → Advanced → GIT) at that branch, target folder empty → `public_html`, optionally with Auto Deployment on. User's response pending.
-- Older manual path remains: upload fresh `dist/` after changes.
-- User's phone network blocks APKPure's file infrastructure — fix: downloads proxied through the Bolt server, which fetches from APKPure and streams to the user; device never touches APKPure domains. Verified end-to-end with CapCut (118 MB in ~12s).
+- User has a GitHub repo and wants their own Supabase account. Agreed path: **Claim** Bolt's database into their Supabase account (keeps connection details, data, services intact) rather than **Connect**-ing a different project (which would replace the database and lose data).
+- **Hostinger GitHub deploys (user approved):** GitHub Action builds the site on each change and commits output to a `hostinger` branch, including public (browser-facing) connection settings only. User flow: push changes from Bolt → confirm "Build for Hostinger" action passes on GitHub → hPanel → Advanced → GIT, repo + `hostinger` branch, empty folder target → `public_html`, optional Auto Deployment. `public_html` must be cleared first. If the action fails on permissions: repo Settings → Actions → General → enable Read and write permissions. First build runs only once changes reach GitHub.
+- Older manual fallback path remains: upload fresh `dist/` after changes.
+- User's phone network blocks APKPure's file infrastructure — fix: downloads proxied through the Bolt server (fetches from APKPure, streams to user); device never touches APKPure domains. Verified end-to-end with CapCut (118 MB in ~12s).
 - Download opens in a new tab (Bolt Preview iframe blocks in-frame downloads); live deployment doesn't have this restriction.
 - APKCombo/APKMirror buttons remain as fallbacks.
 - Trade-off: proxying all downloads through Bolt server consumes plan data/bandwidth allowance — may matter at scale.
 
 ## Open questions & assumptions
 
-- Whether user accepted the GitHub auto-deploy setup (build → `hostinger` branch) — awaiting confirmation.
+- Whether user has completed the Hostinger GIT setup (branch deploy) — instructions given, execution unconfirmed.
 - Whether user completed the Supabase Claim flow is unconfirmed.
 - User asked to retest CapCut on phone after the proxy fix — result not yet confirmed.
 - Assumes mirror sites cover most apps; very new or regional apps may be missing.

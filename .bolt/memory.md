@@ -6,7 +6,7 @@
 - Fetches app metadata (icon, name, developer, rating) server-side; downloads go through third-party mirrors — the site hosts no APK files itself.
 - Paid apps are intentionally blocked; users are redirected to Google Play to purchase.
 - Audience: general consumers wanting direct APK downloads; must work well on mobile and desktop.
-- Deployment target: Hostinger shared hosting (Unlimited plan) — built `dist/` contents uploaded to `public_html`; must work from root domain or subfolder (relative asset paths). Redeploy = upload fresh `dist/` after changes.
+- Deployment target: Hostinger shared hosting (Unlimited plan). Built `dist/` contents must land in `public_html`; must work from root domain or subfolder (relative asset paths).
 
 ## Brand personality & voice
 
@@ -26,7 +26,8 @@
 - Vite + React + Tailwind stack; base template conventions apply (see `.bolt/prompt` for JSX/Tailwind/lucide/`@/` alias rules).
 - Recently-fetched apps stored via Bolt's storage feature.
 - User has a GitHub repo for the project and wants to use their own Supabase account. Agreed path: **Claim** Bolt's database into their Supabase account (keeps connection details, data, and services intact) rather than **Connect**-ing a different Supabase project (which would replace the database and lose data).
-- Hostinger can't build from raw GitHub repo files — deploys are manual `dist/` uploads; option offered to commit built files to the repo for auto-deploys (not yet requested/confirmed).
+- **Hostinger GitHub deploys:** Hostinger's GitHub integration copies repo files as-is and cannot build on this plan, so raw source alone won't work. Proposed setup (not yet implemented): GitHub Action builds the site on each change and commits output to a separate `hostinger` branch, including public (browser-facing) connection settings; user points Hostinger's GIT tool (hPanel → Advanced → GIT) at that branch, target folder empty → `public_html`, optionally with Auto Deployment on. User's response pending.
+- Older manual path remains: upload fresh `dist/` after changes.
 - User's phone network blocks APKPure's file infrastructure — fix: downloads proxied through the Bolt server, which fetches from APKPure and streams to the user; device never touches APKPure domains. Verified end-to-end with CapCut (118 MB in ~12s).
 - Download opens in a new tab (Bolt Preview iframe blocks in-frame downloads); live deployment doesn't have this restriction.
 - APKCombo/APKMirror buttons remain as fallbacks.
@@ -34,9 +35,9 @@
 
 ## Open questions & assumptions
 
-- User asked to retest CapCut on phone after the proxy fix — result not yet confirmed.
+- Whether user accepted the GitHub auto-deploy setup (build → `hostinger` branch) — awaiting confirmation.
 - Whether user completed the Supabase Claim flow is unconfirmed.
-- Whether user wants auto-deploy from GitHub (built files committed to repo) — offer stands, no decision yet.
+- User asked to retest CapCut on phone after the proxy fix — result not yet confirmed.
 - Assumes mirror sites cover most apps; very new or regional apps may be missing.
 - Whether the Bolt server proxy works reliably on all user networks and at bandwidth plan limits is unknown.
 - Legal/ToS implications of an APK downloader site not yet addressed.

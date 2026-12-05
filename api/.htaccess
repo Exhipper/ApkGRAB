@@ -1,0 +1,12 @@
+<FilesMatch "^_">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^data/ - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-store"
+</IfModule>

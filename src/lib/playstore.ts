@@ -34,29 +34,41 @@ export function extractPackageName(input: string): string | null {
   return null;
 }
 
-export async function lookupApp(packageName: string): Promise<AppInfo> {
+// The live site (Hostinger) runs its own PHP scripts in ./api; the Bolt preview can't run PHP, so it uses the edge functions.
+const USE_HOSTINGER_API = !import.meta.env.DEV;
+
+async function postJson(hostingerScript: string, edgeFunction: string, payload: unknown): Promise<Record<string, unknown> | null> {
+  const url = USE_HOSTINGER_API ? `./api/${hostingerScript}` : `${supabaseUrl}/functions/v1/${edgeFunction}`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (!USE_HOSTINGER_API) headers.Authorization = `Bearer ${supabaseAnonKey}`;
+
   let res: Response;
   try {
-    res = await fetch(`${supabaseUrl}/functions/v1/app-lookup`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ packageName }),
-    });
+    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
   } catch {
     throw new Error('Network error. Check your connection and try again.');
   }
 
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data || typeof data.title !== 'string') {
-    throw new Error(data?.error ?? `Request failed (${res.status})`);
+  if (!res.ok || !data || typeof data !== 'object') {
+    throw new Error(typeof data?.error === 'string' ? data.error : `Request failed (${res.status})`);
   }
-  return data as AppInfo;
+  return data;
+}
+
+export async function lookupApp(packageName: string): Promise<AppInfo> {
+  const data = await postJson('lookup.php', 'app-lookup', { packageName });
+  if (typeof data?.title !== 'string') throw new Error('Something went wrong. Please try again.');
+  return data as unknown as AppInfo;
 }
 
 export async function fetchRecentApps(): Promise<RecentApp[]> {
+  if (USE_HOSTINGER_API) {
+    const res = await fetch('./api/recent.php');
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(data)) throw new Error('Could not load recent apps.');
+    return data as RecentApp[];
+  }
   const { data, error } = await supabase
     .from('app_lookups')
     .select('package_name, title, developer, icon_url, lookup_count')
@@ -76,29 +88,16 @@ export interface DirectFile {
 }
 
 export async function resolveDirectFile(packageName: string, type: FileType): Promise<DirectFile> {
-  let res: Response;
-  try {
-    res = await fetch(`${supabaseUrl}/functions/v1/apk-link`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ packageName, type }),
-    });
-  } catch {
-    throw new Error('Network error. Check your connection and try again.');
+  const data = await postJson('link.php', 'apk-link', { packageName, type });
+  if (typeof data?.url !== 'string' || !data.url.startsWith('https://')) {
+    throw new Error('Couldn\'t prepare the download. Please try again.');
   }
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data || typeof data.url !== 'string' || !data.url.startsWith('https://')) {
-    throw new Error(data?.error ?? `Request failed (${res.status})`);
-  }
-  return data as DirectFile;
+  return data as unknown as DirectFile;
 }
 
 export function getFileDownloadUrl(packageName: string, type: FileType) {
-  return `${supabaseUrl}/functions/v1/apk-file?id=${encodeURIComponent(packageName)}&type=${type}`;
+  const query = `id=${encodeURIComponent(packageName)}&type=${type}`;
+  return USE_HOSTINGER_API ? `./api/file.php?${query}` : `${supabaseUrl}/functions/v1/apk-file?${query}`;
 }
 
 export function formatBytes(bytes: number) {

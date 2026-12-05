@@ -21,8 +21,8 @@ $pkg = valid_package($_GET['id'] ?? null);
 $type = ($_GET['type'] ?? '') === 'XAPK' ? 'XAPK' : 'APK';
 if (!$pkg) error_page('That app link is not valid.', 400);
 
-$fileUrl = find_file_url($pkg, $type);
-if (!$fileUrl) error_page("No $type file is available for this app right now. Please try another download source.", 404);
+$fileUrl = find_file_url($pkg, $type, $reason);
+if (!$fileUrl) error_page("No $type file is available for this app right now. Please try another download source. (code: $reason)", 404);
 
 $q = url_query($fileUrl);
 $fileName = is_string($q['filename'] ?? null) ? $q['filename'] : $pkg . '.' . strtolower($type);

@@ -24,7 +24,7 @@ const IN_FRAME = (() => {
 const PRIMARY_CLASS =
   'group flex w-full items-center justify-between gap-4 rounded-2xl bg-emerald-500 px-6 py-5 text-left text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition shadow-lg shadow-emerald-500/20';
 const SECONDARY_CLASS =
-  'group flex h-full w-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-4 text-left hover:border-emerald-400/40 hover:bg-white/5 transition';
+  'group flex flex-1 w-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-4 text-left hover:border-emerald-400/40 hover:bg-white/5 transition';
 
 export default function DirectDownload({ packageName, type, variant }: Props) {
   const [file, setFile] = useState<DirectFile | null>(null);
@@ -84,10 +84,10 @@ export default function DirectDownload({ packageName, type, variant }: Props) {
   const className = isPrimary ? PRIMARY_CLASS : SECONDARY_CLASS;
 
   return (
-    <div className={isPrimary ? '' : 'h-full'}>
+    <div className={isPrimary ? '' : 'flex h-full flex-col'}>
       {file ? (
         <a
-          href={getFileDownloadUrl(packageName, type)}
+          href={getFileDownloadUrl(packageName, type, file.backend)}
           target={IN_FRAME ? '_blank' : undefined}
           rel="noopener noreferrer nofollow"
           className={className}

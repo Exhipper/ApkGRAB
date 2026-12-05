@@ -1,0 +1,51 @@
+name: Deploy Bolt app to /apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build for /apk
+        run: npm run build -- --base=/apk/
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOST: ${{ secrets.HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p 65002 -t ed25519 "$HOST" > ~/.ssh/known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/known_hosts -E sha256 | awk '{print $2}')" = "SHA256:pii48zVT6iBpe2LKV/Uoyk4Ng8dvhefcQ6Zrt/FK130"
+
+      - name: Create destination directory
+        env:
+          HOST: ${{ secrets.HOST }}
+          USERNAME: ${{ secrets.USERNAME }}
+        run: ssh -i ~/.ssh/deploy_key -p 65002 "$USERNAME@$HOST" 'mkdir -p /home/u921677305/domains/exhipper.org/public_html/apk'
+
+      - name: Deploy build to /apk
+        env:
+          HOST: ${{ secrets.HOST }}
+          USERNAME: ${{ secrets.USERNAME }}
+        run: rsync -az --delete -e 'ssh -i ~/.ssh/deploy_key -p 65002' dist/ "$USERNAME@$HOST:/home/u921677305/domains/exhipper.org/public_html/apk/"

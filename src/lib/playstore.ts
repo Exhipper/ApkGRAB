@@ -37,10 +37,17 @@ export function extractPackageName(input: string): string | null {
 // The live site (Hostinger) runs its own PHP scripts in ./api; the Bolt preview can't run PHP, so it uses the edge functions.
 const USE_HOSTINGER_API = !import.meta.env.DEV;
 
-async function postJson(hostingerScript: string, edgeFunction: string, payload: unknown): Promise<Record<string, unknown> | null> {
-  const url = USE_HOSTINGER_API ? `./api/${hostingerScript}` : `${supabaseUrl}/functions/v1/${edgeFunction}`;
+type Backend = 'hostinger' | 'cloud';
+
+async function postJson(
+  backend: Backend,
+  hostingerScript: string,
+  edgeFunction: string,
+  payload: unknown,
+): Promise<Record<string, unknown> | null> {
+  const url = backend === 'hostinger' ? `./api/${hostingerScript}` : `${supabaseUrl}/functions/v1/${edgeFunction}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (!USE_HOSTINGER_API) headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  if (backend === 'cloud') headers.Authorization = `Bearer ${supabaseAnonKey}`;
 
   let res: Response;
   try {
@@ -56,8 +63,10 @@ async function postJson(hostingerScript: string, edgeFunction: string, payload: 
   return data;
 }
 
+const DEFAULT_BACKEND: Backend = USE_HOSTINGER_API ? 'hostinger' : 'cloud';
+
 export async function lookupApp(packageName: string): Promise<AppInfo> {
-  const data = await postJson('lookup.php', 'app-lookup', { packageName });
+  const data = await postJson(DEFAULT_BACKEND, 'lookup.php', 'app-lookup', { packageName });
   if (typeof data?.title !== 'string') throw new Error('Something went wrong. Please try again.');
   return data as unknown as AppInfo;
 }
@@ -85,19 +94,34 @@ export interface DirectFile {
   fileName: string | null;
   size: number | null;
   version: string | null;
+  backend: Backend;
 }
 
-export async function resolveDirectFile(packageName: string, type: FileType): Promise<DirectFile> {
-  const data = await postJson('link.php', 'apk-link', { packageName, type });
+async function resolveVia(backend: Backend, packageName: string, type: FileType): Promise<DirectFile> {
+  const data = await postJson(backend, 'link.php', 'apk-link', { packageName, type });
   if (typeof data?.url !== 'string' || !data.url.startsWith('https://')) {
     throw new Error('Couldn\'t prepare the download. Please try again.');
   }
-  return data as unknown as DirectFile;
+  return { ...(data as unknown as Omit<DirectFile, 'backend'>), backend };
 }
 
-export function getFileDownloadUrl(packageName: string, type: FileType) {
+// If the Hostinger server is refused by the file source, fall back to the cloud functions.
+export async function resolveDirectFile(packageName: string, type: FileType): Promise<DirectFile> {
+  if (DEFAULT_BACKEND === 'cloud') return resolveVia('cloud', packageName, type);
+  try {
+    return await resolveVia('hostinger', packageName, type);
+  } catch (hostingerError) {
+    try {
+      return await resolveVia('cloud', packageName, type);
+    } catch {
+      throw hostingerError;
+    }
+  }
+}
+
+export function getFileDownloadUrl(packageName: string, type: FileType, backend: Backend) {
   const query = `id=${encodeURIComponent(packageName)}&type=${type}`;
-  return USE_HOSTINGER_API ? `./api/file.php?${query}` : `${supabaseUrl}/functions/v1/apk-file?${query}`;
+  return backend === 'hostinger' ? `./api/file.php?${query}` : `${supabaseUrl}/functions/v1/apk-file?${query}`;
 }
 
 export function formatBytes(bytes: number) {

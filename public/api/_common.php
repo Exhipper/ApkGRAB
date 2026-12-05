@@ -67,9 +67,13 @@ function parse_response_headers(array $lines): array
     return [$status, $headers];
 }
 
-/** Returns [status, headers, body]. Never follows redirects. */
+/** Returns [status, headers, body]. Never follows redirects. Prefers curl when the host has it. */
 function http_get(string $url, array $headers = [], bool $withBody = true): array
 {
+    if (function_exists('curl_init')) {
+        $result = curl_get($url, $headers, $withBody);
+        if ($result[0] !== 0) return $result;
+    }
     $headers[] = 'Connection: close';
     $fp = @fopen($url, 'rb', false, stream_context($headers));
     if (!$fp) return [0, [], ''];
@@ -78,6 +82,31 @@ function http_get(string $url, array $headers = [], bool $withBody = true): arra
     fclose($fp);
     if (str_contains($respHeaders['content-encoding'] ?? '', 'gzip')) $body = @gzdecode($body) ?: '';
     return [$status, $respHeaders, $body];
+}
+
+function curl_get(string $url, array $headers, bool $withBody): array
+{
+    $lines = [];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_ENCODING => '',
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$lines) {
+            $lines[] = trim($line);
+            return strlen($line);
+        },
+    ]);
+    if (!$withBody) {
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, fn($ch, $chunk) => -1);
+    }
+    curl_exec($ch);
+    curl_close($ch);
+    [$status, $respHeaders] = parse_response_headers($lines);
+    return [$status, $respHeaders, ''];
 }
 
 function resolve_url(string $location, string $base): ?string
@@ -90,20 +119,43 @@ function resolve_url(string $location, string $base): ?string
     return null;
 }
 
-/** Follows APKPure's redirects until it reaches the actual file on winudf.com. */
-function find_file_url(string $pkg, string $type): ?string
+const APKPURE_HOSTS = ['d.apkpure.com', 'd.apkpure.net'];
+
+function browser_headers(): array
 {
-    $current = 'https://d.apkpure.com/b/' . $type . '/' . rawurlencode($pkg) . '?version=latest';
-    for ($i = 0; $i < 5; $i++) {
-        [$status, $headers] = http_get($current, ['User-Agent: ' . MOBILE_UA, 'Accept: text/html'], false);
-        $location = $headers['location'] ?? '';
-        if ($status < 300 || $status >= 400 || $location === '') return null;
-        $next = resolve_url($location, $current);
-        if (!$next) return null;
-        $parts = parse_url($next);
-        if (($parts['scheme'] ?? '') !== 'https' || !is_allowed_host($parts['host'] ?? '')) return null;
-        if (str_ends_with($parts['host'], 'winudf.com')) return $next;
-        $current = $next;
+    return [
+        'User-Agent: ' . MOBILE_UA,
+        'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language: en-US,en;q=0.9',
+        'Referer: https://apkpure.com/',
+    ];
+}
+
+/**
+ * Follows APKPure's redirects until it reaches the actual file on winudf.com.
+ * $reason receives a short code describing the last failure, shown to users for troubleshooting.
+ */
+function find_file_url(string $pkg, string $type, ?string &$reason = null): ?string
+{
+    $reason = 'unknown';
+    foreach (APKPURE_HOSTS as $host) {
+        $current = 'https://' . $host . '/b/' . $type . '/' . rawurlencode($pkg) . '?version=latest';
+        for ($i = 0; $i < 5; $i++) {
+            [$status, $headers] = http_get($current, browser_headers(), false);
+            $location = $headers['location'] ?? '';
+            if ($status < 300 || $status >= 400 || $location === '') {
+                $reason = $status === 0 ? 'no-connection' : 'status-' . $status;
+                break;
+            }
+            $next = resolve_url($location, $current);
+            $parts = $next ? parse_url($next) : null;
+            if (!$parts || ($parts['scheme'] ?? '') !== 'https' || !is_allowed_host($parts['host'] ?? '')) {
+                $reason = 'bad-redirect';
+                break;
+            }
+            if (str_ends_with($parts['host'], 'winudf.com')) return $next;
+            $current = $next;
+        }
     }
     return null;
 }

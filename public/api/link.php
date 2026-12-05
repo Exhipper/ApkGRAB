@@ -8,8 +8,8 @@ $pkg = valid_package($body['packageName'] ?? null);
 $type = ($body['type'] ?? '') === 'XAPK' ? 'XAPK' : 'APK';
 if (!$pkg) send_json(['error' => 'Invalid app.'], 400);
 
-$url = find_file_url($pkg, $type);
-if (!$url) send_json(['error' => "No $type file is available for this app right now. Try another download source."], 404);
+$url = find_file_url($pkg, $type, $reason);
+if (!$url) send_json(['error' => "No $type file is available for this app right now. Try another download source. (code: $reason)"], 404);
 
 $q = url_query($url);
 $fileName = is_string($q['filename'] ?? null) ? $q['filename'] : null;

@@ -103,10 +103,10 @@ function curl_get(string $url, array $headers, bool $withBody): array
     if (!$withBody) {
         curl_setopt($ch, CURLOPT_WRITEFUNCTION, fn($ch, $chunk) => -1);
     }
-    curl_exec($ch);
+    $body = curl_exec($ch);
     curl_close($ch);
     [$status, $respHeaders] = parse_response_headers($lines);
-    return [$status, $respHeaders, ''];
+    return [$status, $respHeaders, $withBody && is_string($body) ? $body : ''];
 }
 
 function resolve_url(string $location, string $base): ?string
